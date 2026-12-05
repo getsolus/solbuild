@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 
 	"github.com/getsolus/libosdev/disk"
 )
@@ -87,13 +86,10 @@ func (b *BackingImage) Update(notif PidNotifier, pkgManager *EopkgManager) error
 		return fmt.Errorf("failed to fix filesystem layout %s, reason: %w", b.ImagePath, err)
 	}
 
-	procPoint := filepath.Join(b.RootDir, "proc")
+	slog.Debug("Bringing up virtual filesystems", "root", b.RootDir)
 
-	// Bring up proc
-	slog.Debug("Mounting vfs /proc")
-
-	if err := mountMan.Mount("proc", procPoint, "proc", "nosuid", "noexec"); err != nil {
-		return fmt.Errorf("failed to mount /proc, reason: %w", err)
+	if err := mountVFS(b.RootDir); err != nil {
+		return fmt.Errorf("failed to bring up virtual filesystems, reason: %w", err)
 	}
 
 	// Hand over to package management to do the updates

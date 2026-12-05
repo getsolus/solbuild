@@ -238,16 +238,17 @@ func (o *Overlay) Unmount() error {
 	return nil
 }
 
-// MountVFS will bring up virtual filesystems within the chroot.
-func (o *Overlay) MountVFS() error {
+// mountVFS will bring up the virtual filesystems within the given root,
+// creating any missing mount points first.
+func mountVFS(root string) error {
 	mountMan := disk.GetMountManager()
 
 	vfsPoints := []string{
-		filepath.Join(o.MountPoint, "dev"),
-		filepath.Join(o.MountPoint, "dev/pts"),
-		filepath.Join(o.MountPoint, "proc"),
-		filepath.Join(o.MountPoint, "sys"),
-		filepath.Join(o.MountPoint, "dev/shm"),
+		filepath.Join(root, "dev"),
+		filepath.Join(root, "dev/pts"),
+		filepath.Join(root, "proc"),
+		filepath.Join(root, "sys"),
+		filepath.Join(root, "dev/shm"),
 	}
 
 	for _, p := range vfsPoints {
@@ -268,8 +269,6 @@ func (o *Overlay) MountVFS() error {
 	if err := mountMan.Mount("devtmpfs", vfsPoints[0], "devtmpfs", "nosuid", "mode=755"); err != nil {
 		return fmt.Errorf("failed to mount /dev, reason: %w", err)
 	}
-
-	o.mountedVFS = true
 
 	// Bring up dev/pts
 	slog.Debug("Mounting vfs /dev/pts")
@@ -298,6 +297,17 @@ func (o *Overlay) MountVFS() error {
 	if err := mountMan.Mount("tmpfs-shm", vfsPoints[4], "tmpfs"); err != nil {
 		return fmt.Errorf("failed to mount /dev/shm, reason: %w", err)
 	}
+
+	return nil
+}
+
+// MountVFS will bring up virtual filesystems within the chroot.
+func (o *Overlay) MountVFS() error {
+	if err := mountVFS(o.MountPoint); err != nil {
+		return err
+	}
+
+	o.mountedVFS = true
 
 	return nil
 }
